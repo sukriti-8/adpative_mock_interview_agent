@@ -1,4 +1,3 @@
-
 from datetime import datetime, timezone
 from typing import Literal
 from uuid import uuid4
@@ -41,13 +40,13 @@ class InterviewTopic(AppSchema):
     objective: str
     priority: Literal["high", "medium", "low"]
     initial_difficulty: Literal["easy", "medium", "hard"]
-    
+
 class InterviewPlan(AppSchema):
     job_role: str
     job_description_summary: str
     required_skills: list[str] = Field(default_factory=list)
     topics: list[InterviewTopic] = Field(default_factory=list)
-    
+
 
 
 # ---------- Adaptive interview: Member 3 ----------
@@ -56,7 +55,6 @@ class InterviewTurn(AppSchema):
     turn_number: int = Field(ge=1)
     question_id: str = Field(default_factory=lambda: str(uuid4()))
     parent_question_id: str | None = None
-    
 
     topic: str
     question: str

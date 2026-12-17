@@ -41,14 +41,13 @@ class InterviewTopic(AppSchema):
     objective: str
     priority: Literal["high", "medium", "low"]
     initial_difficulty: Literal["easy", "medium", "hard"]
-
-
+    
 class InterviewPlan(AppSchema):
     job_role: str
     job_description_summary: str
     required_skills: list[str] = Field(default_factory=list)
     topics: list[InterviewTopic] = Field(default_factory=list)
-    total_questions: int = Field(default=10, ge=1)
+    
 
 
 # ---------- Adaptive interview: Member 3 ----------
@@ -57,11 +56,15 @@ class InterviewTurn(AppSchema):
     turn_number: int = Field(ge=1)
     question_id: str = Field(default_factory=lambda: str(uuid4()))
     parent_question_id: str | None = None
+    
 
     topic: str
     question: str
     question_type: Literal["main", "follow_up"]
     difficulty: Literal["easy", "medium", "hard"]
+    response_status: Literal["pending", "answered", "timed_out"] = "pending"
+    response_time_limit_seconds: int = Field(default=120, gt=0)
+    response_duration_seconds: float | None = Field(default=None, ge=0)
 
     answer: str | None = None
     asked_at: datetime = Field(
@@ -73,6 +76,7 @@ class InterviewTurn(AppSchema):
 class InterviewSession(AppSchema):
     session_id: str = Field(default_factory=lambda: str(uuid4()))
     job_role: str
+    duration_minutes: Literal[10, 20, 30]
     started_at: datetime = Field(
         default_factory=lambda: datetime.now(timezone.utc)
     )

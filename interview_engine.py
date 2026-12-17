@@ -16,11 +16,17 @@ def create_interview_session(job_role: str) -> InterviewSession:
     """Create a new interview session for the specified job role."""
 
     return InterviewSession(job_role=job_role)
+
+
 def generate_first_question(
+    session: InterviewSession,
     candidate_profile: CandidateProfile,
     interview_plan: InterviewPlan,
 ) -> InterviewTurn:
     """Generate the first interview question using Gemini."""
+
+    if session.turns:
+        raise ValueError("The interview session already has questions.")
 
     load_dotenv()
 
@@ -75,13 +81,19 @@ def generate_first_question(
     if not question:
         raise RuntimeError("Gemini returned an empty question.")
 
-    return InterviewTurn(
+    turn = InterviewTurn(
         turn_number=1,
         topic=first_topic.name,
         question=question,
         question_type="main",
         difficulty=first_topic.initial_difficulty,
     )
+
+    session.turns.append(turn)
+
+    return turn
+
+
 def record_answer(
     session: InterviewSession,
     question_id: str,

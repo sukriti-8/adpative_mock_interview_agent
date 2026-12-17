@@ -1,6 +1,6 @@
 
 import streamlit as st
-from ui import render_input_page
+from ui import render_app_flow
 
 st.set_page_config(
     page_title="Mock Interview Agent",
@@ -233,8 +233,8 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 
-# Interview Setup
-render_input_page()
+# Interview Setup and Interview Flow
+render_app_flow()
 
 
 # Footer

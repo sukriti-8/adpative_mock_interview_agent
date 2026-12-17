@@ -105,6 +105,107 @@ def generate_first_question(
 
     return turn
 
+def generate_next_question(
+    session: InterviewSession,
+    candidate_profile: CandidateProfile,
+    interview_plan: InterviewPlan,
+    next_difficulty: str,
+) -> InterviewTurn:
+    """Generate the next main interview question."""
+
+    if session.status != "in_progress":
+        raise ValueError("Interview session is not in progress.")
+
+    if not session.turns:
+        raise ValueError("No previous question exists in this session.")
+
+    if any(turn.response_status == "pending" for turn in session.turns):
+        raise ValueError("The previous question has not been answered.")
+
+    elapsed_time = (
+        datetime.now(timezone.utc) - session.started_at
+    ).total_seconds()
+
+    if elapsed_time >= session.duration_minutes * 60:
+        raise ValueError("Interview session time has expired.")
+
+    if next_difficulty not in ["easy", "medium", "hard"]:
+        raise ValueError("Invalid difficulty level.")
+
+    next_topic = select_next_topic(interview_plan, session)
+
+    load_dotenv()
+
+    api_key = os.getenv("GEMINI_API_KEY")
+    model = os.getenv("GEMINI_MODEL")
+
+    if not api_key or not model:
+        raise ValueError("Gemini API key or model is missing.")
+
+    conversation_history = "\n".join(
+        f"Question: {turn.question}\nAnswer: {turn.answer or 'No answer'}"
+        for turn in session.turns
+    )
+
+    client = genai.Client(api_key=api_key)
+
+    prompt = f"""
+    You are a professional technical interviewer.
+
+    Candidate profile:
+    {candidate_profile.model_dump_json(indent=2)}
+
+    Target job role:
+    {interview_plan.job_role}
+
+    Next interview topic:
+    {next_topic.name}
+
+    Topic objective:
+    {next_topic.objective}
+
+    Difficulty:
+    {next_difficulty}
+
+    Previous conversation:
+    {conversation_history}
+
+    Generate exactly ONE new main interview question.
+
+    Requirements:
+    - Assess the selected topic.
+    - Match the requested difficulty.
+    - Consider the previous conversation.
+    - Do not repeat previous questions.
+    - Do not include answers or explanations.
+    - Return only the question.
+    """
+
+    response = client.models.generate_content(
+        model=model,
+        contents=prompt,
+    )
+
+    question = (response.text or "").strip()
+
+    if not question:
+        raise RuntimeError("Gemini returned an empty question.")
+
+    turn = InterviewTurn(
+        turn_number=len(session.turns) + 1,
+        topic=next_topic.name,
+        question=question,
+        question_type="main",
+        difficulty=next_difficulty,
+        response_time_limit_seconds=get_response_time_limit(
+            "main",
+            next_difficulty,
+        ),
+    )
+
+    session.turns.append(turn)
+
+    return turn
 
 def record_answer(
     session: InterviewSession,
@@ -122,6 +223,7 @@ def record_answer(
                 raise ValueError("This question has already been answered.")
 
             turn.answer = answer.strip()
+            turn.response_status = "answered"
             turn.answered_at = datetime.now(timezone.utc)
 
             return session

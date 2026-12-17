@@ -282,9 +282,6 @@ def generate_follow_up_question(
     if check_session_expiry(session):
         raise ValueError("Interview session time has expired.")
 
-    if elapsed_time >= session.duration_minutes * 60:
-        raise ValueError("Interview session time has expired.")
-
     load_dotenv()
 
     api_key = os.getenv("GEMINI_API_KEY")
@@ -363,28 +360,71 @@ def generate_follow_up_question(
     return turn
 
 
+
 def record_answer(
     session: InterviewSession,
     question_id: str,
     answer: str,
 ) -> InterviewSession:
-    """Record a candidate's answer for an interview question."""
-
+    """Record a candidate's answer and response duration."""
+    if check_session_expiry(session):
+        raise ValueError("Interview session time has expired.")
     if not answer or not answer.strip():
         raise ValueError("Answer cannot be empty.")
 
     for turn in session.turns:
         if turn.question_id == question_id:
-            if turn.answer is not None:
-                raise ValueError("This question has already been answered.")
+            if turn.response_status != "pending":
+                raise ValueError("This question has already been answered or timed out.")
+
+            elapsed = (
+                datetime.now(timezone.utc) - turn.asked_at
+            ).total_seconds()
 
             turn.answer = answer.strip()
-            turn.response_status = "answered"
+            turn.response_duration_seconds = max(0, elapsed)
+
+            if elapsed >= turn.response_time_limit_seconds:
+                turn.response_status = "timed_out"
+            else:
+                turn.response_status = "answered"
+
             turn.answered_at = datetime.now(timezone.utc)
 
             return session
 
     raise ValueError("Question ID not found in this session.")
+
+
+def mark_question_timeout(
+    session: InterviewSession,
+    question_id: str,
+    partial_answer: str | None = None,
+) -> InterviewSession:
+    """Mark a question as timed out while preserving any partial answer."""
+    if check_session_expiry(session):
+        raise ValueError("Interview session time has expired.")
+    for turn in session.turns:
+        if turn.question_id == question_id:
+            if turn.response_status != "pending":
+                raise ValueError("This question has already been answered or timed out.")
+
+            elapsed = (
+                datetime.now(timezone.utc) - turn.asked_at
+            ).total_seconds()
+
+            turn.response_status = "timed_out"
+            turn.response_duration_seconds = max(0, elapsed)
+            turn.answer = (
+                partial_answer.strip()
+                if partial_answer and partial_answer.strip()
+                else None
+            )
+
+            return session
+
+    raise ValueError("Question ID not found in this session.")
+
 
 
 def adjust_difficulty(

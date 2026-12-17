@@ -1,7 +1,83 @@
-from schemas import InterviewSession
+import os
+
+from dotenv import load_dotenv
+from google import genai
+
+from schemas import (
+    CandidateProfile,
+    InterviewPlan,
+    InterviewSession,
+    InterviewTurn,
+)
 
 
 def create_interview_session(job_role: str) -> InterviewSession:
     """Create a new interview session for the specified job role."""
 
     return InterviewSession(job_role=job_role)
+def generate_first_question(
+    candidate_profile: CandidateProfile,
+    interview_plan: InterviewPlan,
+) -> InterviewTurn:
+    """Generate the first interview question using Gemini."""
+
+    load_dotenv()
+
+    api_key = os.getenv("GEMINI_API_KEY")
+    model = os.getenv("GEMINI_MODEL")
+
+    if not api_key or not model:
+        raise ValueError("Gemini API key or model is missing.")
+
+    if not interview_plan.topics:
+        raise ValueError("Interview plan has no topics.")
+
+    first_topic = interview_plan.topics[0]
+
+    client = genai.Client(api_key=api_key)
+
+    prompt = f"""
+    You are a professional technical interviewer.
+
+    Candidate profile:
+    {candidate_profile.model_dump_json(indent=2)}
+
+    Target job role:
+    {interview_plan.job_role}
+
+    Interview topic:
+    {first_topic.name}
+
+    Topic objective:
+    {first_topic.objective}
+
+    Difficulty:
+    {first_topic.initial_difficulty}
+
+    Generate exactly ONE interview question.
+
+    Requirements:
+    - Make it relevant to the candidate's background.
+    - Assess the specified topic.
+    - Match the requested difficulty.
+    - Do not include the answer or explanations.
+    - Return only the question.
+    """
+
+    response = client.models.generate_content(
+        model=model,
+        contents=prompt,
+    )
+
+    question = (response.text or "").strip()
+
+    if not question:
+        raise RuntimeError("Gemini returned an empty question.")
+
+    return InterviewTurn(
+        turn_number=1,
+        topic=first_topic.name,
+        question=question,
+        question_type="main",
+        difficulty=first_topic.initial_difficulty,
+    )

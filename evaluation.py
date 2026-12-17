@@ -79,11 +79,11 @@ Return ONLY valid JSON in this exact structure:
     "improvements": ["Improvement 1", "Improvement 2"]
 }}
 """
-
     response = client.models.generate_content(
         model=MODEL_NAME,
         contents=prompt,
     )
+
 
     result = json.loads(response.text)
 

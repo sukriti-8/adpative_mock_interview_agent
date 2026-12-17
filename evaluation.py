@@ -123,3 +123,76 @@ Return ONLY valid JSON in this exact structure:
         strengths=result["strengths"],
         improvements=result["improvements"],
     )
+
+def evaluate_interview(session: InterviewSession) -> EvaluationResult:
+
+    # Only completed interviews can be evaluated
+    if session.status != "completed":
+        raise ValueError("Interview session is not completed.")
+
+    if not session.turns:
+        raise ValueError("Interview session has no turns.")
+
+    turn_evaluations = []
+
+    # Evaluate every answered question
+    for turn in sorted(session.turns, key=lambda t: t.turn_number):
+
+        if not turn.answer or not turn.answer.strip():
+            continue
+
+        evaluation = evaluate_answer(
+            question_id=turn.question_id,
+            question=turn.question,
+            answer=turn.answer,
+            topic=turn.topic,
+            difficulty=turn.difficulty,
+        )
+
+        turn_evaluations.append(evaluation)
+
+    if not turn_evaluations:
+        raise ValueError("No answered questions available for evaluation.")
+
+    # Calculate average interview score
+    overall_score = round(
+        sum(item.score for item in turn_evaluations)
+        / len(turn_evaluations),
+        2,
+    )
+
+    # Collect strengths and improvements from all answers
+    strengths = list(dict.fromkeys(
+        strength
+        for item in turn_evaluations
+        for strength in item.strengths
+    ))
+
+    weaknesses = list(dict.fromkeys(
+        improvement
+        for item in turn_evaluations
+        for improvement in item.improvements
+    ))
+
+    # Create a prioritised preparation plan
+    preparation_plan = weaknesses[:5]
+
+    # Generate overall summary
+    if overall_score >= 80:
+        summary = "Strong interview performance with good understanding."
+    elif overall_score >= 60:
+        summary = "Good interview performance with some areas to improve."
+    elif overall_score >= 40:
+        summary = "Basic understanding demonstrated. More preparation is needed."
+    else:
+        summary = "Significant improvement is needed across the evaluated answers."
+
+    return EvaluationResult(
+        session_id=session.session_id,
+        overall_score=overall_score,
+        summary=summary,
+        strengths=strengths,
+        weaknesses=weaknesses,
+        turn_evaluations=turn_evaluations,
+        preparation_plan=preparation_plan,
+    )

@@ -207,6 +207,135 @@ def generate_next_question(
 
     return turn
 
+def generate_follow_up_question(
+    session: InterviewSession,
+    candidate_profile: CandidateProfile,
+    original_turn: InterviewTurn,
+    evaluation: TurnEvaluation,
+    next_difficulty: str,
+) -> InterviewTurn:
+    """Generate a contextual follow-up for an original main question."""
+
+    if session.status != "in_progress":
+        raise ValueError("Interview session is not in progress.")
+
+    parent_turn = next(
+        (
+            turn for turn in session.turns
+            if turn.question_id == original_turn.question_id
+        ),
+        None,
+    )
+
+    if parent_turn is None:
+        raise ValueError("Original question not found in this session.")
+
+    if parent_turn.question_type != "main":
+        raise ValueError("Follow-ups must reference an original main question.")
+
+    if parent_turn.response_status != "answered" or not parent_turn.answer:
+        raise ValueError("Original question has not been answered.")
+
+    if evaluation.question_id != parent_turn.question_id:
+        raise ValueError("Evaluation does not match the original question.")
+
+    if next_difficulty not in ["easy", "medium", "hard"]:
+        raise ValueError("Invalid difficulty level.")
+
+    follow_up_count = sum(
+        1 for turn in session.turns
+        if turn.question_type == "follow_up"
+        and turn.parent_question_id == parent_turn.question_id
+    )
+
+    if follow_up_count >= 2:
+        raise ValueError("Maximum follow-ups reached for this question.")
+
+    elapsed_time = (
+        datetime.now(timezone.utc) - session.started_at
+    ).total_seconds()
+
+    if elapsed_time >= session.duration_minutes * 60:
+        raise ValueError("Interview session time has expired.")
+
+    load_dotenv()
+
+    api_key = os.getenv("GEMINI_API_KEY")
+    model = os.getenv("GEMINI_MODEL")
+
+    if not api_key or not model:
+        raise ValueError("Gemini API key or model is missing.")
+
+    client = genai.Client(api_key=api_key)
+
+    prompt = f"""
+    You are a professional technical interviewer.
+
+    Candidate profile:
+    {candidate_profile.model_dump_json(indent=2)}
+
+    Original question:
+    {parent_turn.question}
+
+    Candidate's answer:
+    {parent_turn.answer}
+
+    Topic:
+    {parent_turn.topic}
+
+    Evaluation score:
+    {evaluation.score}
+
+    Feedback:
+    {evaluation.feedback}
+
+    Strengths:
+    {evaluation.strengths}
+
+    Improvements:
+    {evaluation.improvements}
+
+    Follow-up difficulty:
+    {next_difficulty}
+
+    Generate exactly ONE contextual follow-up question.
+
+    Requirements:
+    - Probe a specific gap in the candidate's answer.
+    - Stay on the original topic.
+    - Match the requested difficulty.
+    - Do not repeat the original question.
+    - Return only the question.
+    """
+
+    response = client.models.generate_content(
+        model=model,
+        contents=prompt,
+    )
+
+    question = (response.text or "").strip()
+
+    if not question:
+        raise RuntimeError("Gemini returned an empty follow-up question.")
+
+    turn = InterviewTurn(
+        turn_number=len(session.turns) + 1,
+        parent_question_id=parent_turn.question_id,
+        topic=parent_turn.topic,
+        question=question,
+        question_type="follow_up",
+        difficulty=next_difficulty,
+        response_time_limit_seconds=get_response_time_limit(
+            "follow_up",
+            next_difficulty,
+        ),
+    )
+
+    session.turns.append(turn)
+
+    return turn
+
+
 def record_answer(
     session: InterviewSession,
     question_id: str,

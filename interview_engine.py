@@ -9,7 +9,9 @@ from schemas import (
     InterviewPlan,
     InterviewSession,
     InterviewTurn,
+    TurnEvaluation,
 )
+from evaluation import evaluate_answer
 
 
 def create_interview_session(job_role: str) -> InterviewSession:
@@ -132,7 +134,7 @@ def adjust_difficulty(
         raise ValueError("Score must be a number between 0 and 100.")
 
     if not 0 <= score <= 100:
-        raise ValueError("Score must be between 0 and 100.")
+        raise ValueError("Score must be a number between 0 and 100.")
 
     current_index = difficulty_levels.index(current_difficulty)
 
@@ -144,3 +146,25 @@ def adjust_difficulty(
         next_index = current_index
 
     return difficulty_levels[next_index]
+
+
+def evaluate_and_adjust_difficulty(
+    turn: InterviewTurn,
+    answer: str,
+) -> tuple[TurnEvaluation, str]:
+    """Evaluate an answer and determine the next difficulty level."""
+
+    evaluation = evaluate_answer(
+        question_id=turn.question_id,
+        question=turn.question,
+        answer=answer,
+        topic=turn.topic,
+        difficulty=turn.difficulty,
+    )
+
+    next_difficulty = adjust_difficulty(
+        current_difficulty=turn.difficulty,
+        score=evaluation.score,
+    )
+
+    return evaluation, next_difficulty

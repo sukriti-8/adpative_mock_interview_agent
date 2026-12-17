@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 import os
 
 from dotenv import load_dotenv
@@ -81,3 +82,24 @@ def generate_first_question(
         question_type="main",
         difficulty=first_topic.initial_difficulty,
     )
+def record_answer(
+    session: InterviewSession,
+    question_id: str,
+    answer: str,
+) -> InterviewSession:
+    """Record a candidate's answer for an interview question."""
+
+    if not answer or not answer.strip():
+        raise ValueError("Answer cannot be empty.")
+
+    for turn in session.turns:
+        if turn.question_id == question_id:
+            if turn.answer is not None:
+                raise ValueError("This question has already been answered.")
+
+            turn.answer = answer.strip()
+            turn.answered_at = datetime.now(timezone.utc)
+
+            return session
+
+    raise ValueError("Question ID not found in this session.")

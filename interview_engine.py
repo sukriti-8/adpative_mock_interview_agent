@@ -14,10 +14,16 @@ from schemas import (
 from evaluation import evaluate_answer
 
 
-def create_interview_session(job_role: str) -> InterviewSession:
-    """Create a new interview session for the specified job role."""
+def create_interview_session(
+    job_role: str,
+    duration_minutes: int,
+) -> InterviewSession:
+    """Create a new interview session with the selected duration."""
 
-    return InterviewSession(job_role=job_role)
+    return InterviewSession(
+        job_role=job_role,
+        duration_minutes=duration_minutes,
+    )
 
 
 def generate_first_question(
@@ -89,6 +95,10 @@ def generate_first_question(
         question=question,
         question_type="main",
         difficulty=first_topic.initial_difficulty,
+        response_time_limit_seconds=get_response_time_limit(
+            "main",
+            first_topic.initial_difficulty,
+        ),
     )
 
     session.turns.append(turn)
@@ -146,6 +156,74 @@ def adjust_difficulty(
         next_index = current_index
 
     return difficulty_levels[next_index]
+
+
+def get_response_time_limit(
+    question_type: str,
+    difficulty: str,
+) -> int:
+    """Return the response time limit in seconds."""
+
+    time_limits = {
+        "main": {
+            "easy": 60,
+            "medium": 120,
+            "hard": 180,
+        },
+        "follow_up": {
+            "easy": 45,
+            "medium": 60,
+            "hard": 90,
+        },
+    }
+
+    if question_type not in time_limits:
+        raise ValueError("Invalid question type.")
+
+    if difficulty not in time_limits[question_type]:
+        raise ValueError("Invalid difficulty level.")
+
+    return time_limits[question_type][difficulty]
+
+
+def select_next_topic(interview_plan: InterviewPlan, session: InterviewSession):
+    """Select the next topic using priority-weighted question distribution."""
+
+    if not interview_plan.topics:
+        raise ValueError("Interview plan has no topics.")
+
+    topic_names = [topic.name for topic in interview_plan.topics]
+
+    if len(topic_names) != len(set(topic_names)):
+        raise ValueError("Interview plan contains duplicate topic names.")
+    
+    priority_weights = {
+        "high": 3,
+        "medium": 2,
+        "low": 1,
+    }
+
+    topic_counts = {
+        topic.name: 0
+        for topic in interview_plan.topics
+    }
+
+    for turn in session.turns:
+        if turn.question_type == "main" and turn.topic in topic_counts:
+            topic_counts[turn.topic] += 1
+
+    selected_topic = None
+    lowest_ratio = float("inf")
+
+    for topic in interview_plan.topics:
+        weight = priority_weights[topic.priority]
+        ratio = topic_counts[topic.name] / weight
+
+        if ratio < lowest_ratio:
+            lowest_ratio = ratio
+            selected_topic = topic
+
+    return selected_topic
 
 
 def evaluate_and_adjust_difficulty(

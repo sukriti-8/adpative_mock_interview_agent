@@ -103,3 +103,32 @@ def record_answer(
             return session
 
     raise ValueError("Question ID not found in this session.")
+
+
+def adjust_difficulty(
+    current_difficulty: str,
+    score: float,
+) -> str:
+    """Adjust interview difficulty based on the candidate's score."""
+
+    difficulty_levels = ["easy", "medium", "hard"]
+
+    if current_difficulty not in difficulty_levels:
+        raise ValueError("Invalid difficulty level.")
+
+    if isinstance(score, bool) or not isinstance(score, (int, float)):
+        raise ValueError("Score must be a number between 0 and 100.")
+
+    if not 0 <= score <= 100:
+        raise ValueError("Score must be between 0 and 100.")
+
+    current_index = difficulty_levels.index(current_difficulty)
+
+    if score < 40:
+        next_index = max(0, current_index - 1)
+    elif score >= 75:
+        next_index = min(2, current_index + 1)
+    else:
+        next_index = current_index
+
+    return difficulty_levels[next_index]

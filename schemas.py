@@ -77,11 +77,16 @@ class InterviewSession(AppSchema):
     session_id: str = Field(default_factory=lambda: str(uuid4()))
     job_role: str
     duration_minutes: Literal[10, 20, 30]
-    started_at: datetime = Field(
-        default_factory=lambda: datetime.now(timezone.utc)
-    )
+
+    started_at: datetime | None = None
     completed_at: datetime | None = None
-    status: Literal["in_progress", "completed"] = "in_progress"
+
+    status: Literal[
+        "not_started",
+        "in_progress",
+        "completed"
+    ] = "not_started"
+
     turns: list[InterviewTurn] = Field(default_factory=list)
 
 

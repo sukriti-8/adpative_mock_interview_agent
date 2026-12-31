@@ -8,6 +8,9 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded"
 )
+with st.sidebar:
+    st.title("SIDEBAR TEST")
+    st.write("If you can see this, sidebar is rendering.")
 
 st.markdown("""
 <style>
@@ -45,6 +48,16 @@ html, body, [class*="css"] {
 
 [data-testid="stSidebar"] * {
     color: var(--white);
+}
+
+/* Sidebar Navigation */
+[data-testid="stSidebar"] [role="radiogroup"] {
+    gap: 12px;
+}
+
+[data-testid="stSidebar"] [role="radio"] {
+    padding: 12px;
+    border-radius: 10px;
 }
 
 /* Header */
@@ -162,10 +175,6 @@ h1, h2, h3 {
     color: #2F4156 !important;
 }
 
-.stRadio [role="radio"] {
-    color: #2F4156 !important;
-}
-
 /* File Uploader */
 [data-testid="stFileUploader"] {
     background: #FAF9F7;
@@ -187,39 +196,54 @@ footer {
 """, unsafe_allow_html=True)
 
 
-# Sidebar
+
+# Sidebar Navigation
 with st.sidebar:
 
-    st.markdown("""
-    <div style="padding:12px 5px 25px 5px;">
-        <div style="font-family:'Bodoni Moda',serif;
-                    font-size:25px;font-weight:600;">
-            Mock Interview
+    st.markdown(
+        """
+        <div style="padding:12px 5px 25px 5px;">
+            <div style="font-family:'Bodoni Moda',serif; font-size:25px; font-weight:600;">
+                Mock Interview
+            </div>
+            <div style="font-size:12px; color:#C8D9E6; letter-spacing:2px;">
+                AI INTERVIEW AGENT
+            </div>
         </div>
-        <div style="font-size:12px;color:#C8D9E6;
-                    letter-spacing:2px;">
-            AGENT
-        </div>
-    </div>
-    """, unsafe_allow_html=True)
+        """,
+        unsafe_allow_html=True
+    )
 
     st.markdown("### Workspace")
-    st.markdown("✳  Dashboard")
-    st.markdown("▢  My Interviews")
-    st.markdown("▤  My Results")
+
+    selected_page = st.radio(
+        "Navigation",
+        options=["Dashboard", "Feedback", "Settings"],
+        format_func=lambda page: {
+            "Dashboard": "✳  Dashboard",
+            "Feedback": "▤  Feedback",
+            "Settings": "⚙  Settings"
+        }[page],
+        label_visibility="collapsed",
+        key="navigation_page"
+    )
 
     st.divider()
 
-    st.markdown("""
-    <div class="profile-doodle">♙</div>
-    <div>Candidate</div>
-    <div style="font-size:12px;color:#C8D9E6;">
-        Your interview workspace
-    </div>
-    """, unsafe_allow_html=True)
+    st.markdown(
+        """
+        <div class="profile-doodle">♙</div>
+        <div>Candidate</div>
+        <div style="font-size:12px; color:#C8D9E6;">
+            Your interview workspace
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
 
 
-# Main Page
+
+# Main Page Header
 st.markdown("""
 <div class="small-label">PERSONALIZED INTERVIEW PRACTICE</div>
 

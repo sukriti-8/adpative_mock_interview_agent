@@ -32,7 +32,6 @@ Return ONLY valid JSON with these fields:
             "initial_difficulty": "medium"
         }}
     ],
-    "total_questions": 10
 }}
 
 Rules:
@@ -43,7 +42,6 @@ Rules:
 - Assign priority as high, medium, or low.
 - Assign difficulty as easy, medium, or hard.
 - Use around 5 to 8 interview topics.
-- Set total_questions to 10.
 - Do not invent job requirements.
 - Return JSON only.
 
